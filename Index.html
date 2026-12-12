@@ -1,0 +1,2470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title id="doc-title">Sneda Kitchen POS</title>
+  
+  <!-- Firebase Realtime Database SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+  <style id="dynamic-styles">
+    :root {
+      --primary: #2563eb;
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --card: #334155;
+      --text: #f8fafc;
+      --text-dim: #94a3b8;
+      --border: #475569;
+      --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --warning: #f59e0b;
+      --bolt: #06b6d4;
+      --takeaway: #8b5cf6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: var(--font-family); }
+    body { background: var(--bg); color: var(--text); padding-bottom: 40px; }
+
+    /* Gateway Login Screen */
+    #role-selector-screen {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: var(--bg);
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    .gateway-top-bar {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+    }
+    .btn-three-dots {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 1.4rem;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+    .btn-three-dots:hover {
+      background: var(--card);
+      border-color: var(--primary);
+    }
+
+    /* Three-Dots Dropdown Menu */
+    .dots-dropdown {
+      position: absolute;
+      top: 52px;
+      right: 0;
+      background: #1e293b;
+      border: 1px solid #475569;
+      border-radius: 12px;
+      width: 210px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.65);
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 1050;
+    }
+    .dots-menu-item {
+      padding: 14px 16px;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid #334155;
+      color: #f8fafc;
+      font-size: 0.95rem;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: background 0.15s;
+    }
+    .dots-menu-item:last-child { border-bottom: none; }
+    .dots-menu-item:hover { background: #334155; }
+
+    .role-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 14px;
+      width: 100%;
+      max-width: 520px;
+      margin-top: 24px;
+    }
+    .role-card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 24px 12px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .role-card:active { transform: scale(0.97); }
+    .role-card h3 { font-size: 1.1rem; margin-top: 8px; }
+    .role-card p { font-size: 0.72rem; color: var(--text-dim); margin-top: 4px; }
+    .role-card.cashier { border-color: #10b981; }
+    .role-card.kitchen { border-color: #f59e0b; }
+    .role-card.waiter { border-color: var(--primary); }
+
+    /* Universal Modal Background */
+    .modal-backdrop {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(4px);
+      z-index: 1200;
+      display: none;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    .modal-box {
+      background: #1e293b;
+      border: 1px solid #475569;
+      border-radius: 16px;
+      padding: 24px;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: 0 20px 35px rgba(0,0,0,0.6);
+      animation: popIn 0.2s ease-out;
+    }
+    @keyframes popIn {
+      from { transform: scale(0.94); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .modal-box h3 {
+      text-align: center;
+      margin-bottom: 16px;
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: #38bdf8;
+    }
+
+    .login-input {
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 1rem;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    .btn-submit {
+      width: 100%;
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 12px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Slot Picker Grid inside Popup */
+    .popup-slot-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      max-height: 320px;
+      overflow-y: auto;
+      margin-bottom: 16px;
+      padding: 4px;
+    }
+    .popup-slot-btn {
+      background: #334155;
+      border: 2px solid #475569;
+      color: #f8fafc;
+      padding: 12px 0;
+      border-radius: 10px;
+      text-align: center;
+      font-size: 1.05rem;
+      font-weight: 800;
+      cursor: pointer;
+      position: relative;
+      transition: all 0.15s;
+    }
+    .popup-slot-btn:active { transform: scale(0.92); }
+    .popup-slot-btn.active {
+      background: var(--primary) !important;
+      border-color: #93c5fd !important;
+      color: white !important;
+    }
+    .popup-slot-btn.occupied {
+      background: rgba(220, 38, 38, 0.28) !important;
+      border: 2.5px solid #ef4444 !important;
+      color: #fecaca !important;
+    }
+    .popup-slot-btn.occupied::after {
+      content: '●';
+      position: absolute;
+      top: 3px;
+      right: 6px;
+      font-size: 0.75rem;
+      color: #ef4444;
+    }
+
+    /* Top App Header */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      padding: 10px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .logo { font-size: 1.15rem; font-weight: 800; color: var(--primary); }
+    .user-badge {
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      color: var(--primary);
+      cursor: pointer;
+    }
+
+    /* Layout Containers */
+    .main { width: 100%; margin: 0 auto; }
+    .mobile-main { max-width: 580px; margin: 0 auto; padding: 16px 20px; }
+    .wide-main { max-width: 100%; margin: 0 auto; padding: 16px 20px; }
+
+    /* --- SIDEBAR DASHBOARD LAYOUT (GO1 POS STYLE) --- */
+    .admin-layout {
+      display: flex;
+      min-height: calc(100vh - 54px);
+      width: 100%;
+    }
+    .admin-sidebar {
+      width: 250px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .sidebar-brand-box {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .sidebar-role-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 4px;
+      margin-top: 4px;
+      text-transform: uppercase;
+    }
+    .tag-superadmin { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid #ef4444; }
+    .tag-manager { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid #10b981; }
+
+    .sidebar-nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sidebar-btn {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      padding: 11px 14px;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.15s;
+    }
+    .sidebar-btn:hover {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+    }
+    .sidebar-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+    }
+    .admin-content-area {
+      flex: 1;
+      padding: 22px 26px;
+      overflow-x: auto;
+    }
+    .admin-section-panel { display: none; }
+    .admin-section-panel.active { display: block; }
+
+    /* KPI Summary Cards (Like GO1 POS) */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .kpi-label { font-size: 0.8rem; color: var(--text-dim); font-weight: 700; }
+    .kpi-value { font-size: 1.65rem; font-weight: 900; color: var(--text); margin-top: 6px; }
+
+    /* Permission Toggle Rows for Admin */
+    .perm-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 10px;
+    }
+    .perm-controls {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+    }
+    .perm-checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .perm-checkbox-label input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+    }
+
+    @media (max-width: 768px) {
+      .admin-layout { flex-direction: column; }
+      .admin-sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+      .sidebar-nav-list { flex-direction: row; flex-wrap: wrap; }
+      .sidebar-btn { width: auto; flex: 1; min-width: 130px; font-size: 0.82rem; padding: 8px 10px; }
+    }
+
+    /* Wireframe Style: Welcome Box */
+    .welcome-card {
+      border: 2px solid var(--border);
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .welcome-title { font-size: 1.1rem; font-weight: 700; color: var(--text); }
+    .welcome-date { font-size: 0.95rem; font-weight: 600; color: var(--text-dim); margin-top: 4px; }
+
+    /* Order Selector Boxes */
+    .order-type-grid {
+      display: grid;
+      grid-template-columns: 2fr 2fr 1.2fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .type-btn {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 8px;
+      text-align: center;
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .type-btn:active { transform: scale(0.97); }
+    .type-btn.active {
+      border-color: var(--primary);
+      background: var(--primary);
+      color: white;
+    }
+
+    .for-slot-headline {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--text);
+      margin: 10px 0 10px 0;
+      min-height: 32px;
+      display: flex;
+      align-items: center;
+    }
+    .headline-warning { color: #f59e0b !important; font-size: 1.15rem; }
+
+    .search-flex-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .search-input-wire {
+      flex: 1;
+      background: var(--surface);
+      border: 2px solid #3b82f6;
+      color: var(--text);
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 1rem;
+      outline: none;
+    }
+    .btn-question-mark {
+      width: 48px;
+      height: 48px;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 1.3rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .search-dropdown-list {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 14px;
+      max-height: 290px;
+      overflow-y: auto;
+      display: none;
+    }
+    .search-res-item {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .search-res-item:last-child { border-bottom: none; }
+    .search-res-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .stepper-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px 6px;
+    }
+    .btn-stepper {
+      width: 32px;
+      height: 32px;
+      background: #1e293b;
+      border: 1px solid var(--border);
+      color: #fff;
+      font-size: 1.15rem;
+      font-weight: 800;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .stepper-val {
+      min-width: 24px;
+      text-align: center;
+      font-weight: 800;
+      font-size: 1.05rem;
+      color: #38bdf8;
+    }
+    .note-inline-input {
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: #38bdf8;
+      font-size: 0.8rem;
+      padding: 6px 10px;
+      border-radius: 6px;
+      outline: none;
+    }
+
+    .order-basket-section { margin-top: 14px; }
+    .basket-title {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+    .basket-item-row {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .basket-item-name { font-size: 1rem; font-weight: 700; color: var(--text); }
+    .basket-item-qty { font-size: 1.1rem; font-weight: 800; color: var(--text); margin: 0 16px; }
+    .btn-delete-cross { color: var(--danger); background: transparent; border: none; font-size: 1.3rem; font-weight: 900; cursor: pointer; padding: 0 4px; }
+
+    .btn-transfer {
+      width: 100%;
+      background: var(--success);
+      color: white;
+      border: none;
+      padding: 15px;
+      border-radius: 12px;
+      font-size: 1.1rem;
+      font-weight: 800;
+      cursor: pointer;
+      margin-top: 14px;
+      box-shadow: 0 4px 14px rgba(22, 163, 74, 0.4);
+    }
+
+    .active-placed-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-top: 18px;
+      display: none;
+    }
+    .active-placed-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    /* FULL SCREEN MULTI-COLUMN KITCHEN GRID */
+    .k-tickets {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+      gap: 20px;
+      margin-top: 10px;
+      width: 100%;
+    }
+    .k-card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-top: 7px solid var(--warning);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .k-card.takeaway { border-top-color: var(--takeaway); }
+    .k-card.bolt { border-top-color: var(--bolt); }
+
+    .k-headline-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .k-order-badge { font-size: 1.35rem; font-weight: 900; letter-spacing: 0.5px; color: #38bdf8; }
+    .k-timer-badge {
+      background: rgba(245, 158, 11, 0.22);
+      color: #fbbf24;
+      font-weight: 900;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 1.1rem;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+    }
+    .k-meta-row { font-size: 0.85rem; color: var(--text-dim); margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .k-items-list { list-style: none; margin-bottom: 16px; flex: 1; }
+    .k-items-list li { padding: 10px 0; border-bottom: 1px dashed var(--border); }
+    .k-item-info { display: flex; justify-content: space-between; align-items: center; font-size: 1.15rem; font-weight: 700; }
+    .k-item-qty { font-size: 1.35rem; color: #38bdf8; font-weight: 900; margin-left: 8px; }
+    .k-item-note {
+      background: rgba(245, 158, 11, 0.15);
+      border-left: 3px solid #f59e0b;
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 0.88rem;
+      color: #fbbf24;
+      font-weight: 700;
+      margin-top: 5px;
+      display: inline-block;
+    }
+    .k-batch-tag { font-size: 0.72rem; color: var(--text-dim); margin-top: 3px; }
+    .btn-done {
+      width: 100%;
+      background: #0284c7;
+      color: white;
+      border: none;
+      padding: 14px;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 1.05rem;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    /* Management Tables & Cards */
+    .manager-card-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    .manager-form { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .manager-input { flex: 1; min-width: 130px; background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 6px; outline: none; }
+    .btn-add { background: var(--success); color: white; border: none; padding: 10px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; }
+    .staff-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 0.85rem; }
+    .staff-table th, .staff-table td { padding: 10px 8px; border: 1px solid var(--border); text-align: center; }
+
+    .color-picker-box { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 130px; }
+    .color-picker-box label { font-size: 0.75rem; color: var(--text-dim); }
+    .color-picker-box input[type="color"] { width: 100%; height: 40px; border-radius: 6px; border: 1px solid var(--border); background: var(--card); cursor: pointer; padding: 2px; }
+
+    .view-section { display: none; }
+  </style>
+</head>
+<body onclick="closeThreeDotsOutside(event)">
+
+  <!-- STEP 1: INITIAL ROLE SELECTION GATEWAY -->
+  <div id="role-selector-screen">
+    <div class="gateway-top-bar">
+      <button class="btn-three-dots" id="three-dots-trigger" onclick="toggleThreeDotsMenu(event)" title="Management Access">⋮</button>
+      <div class="dots-dropdown" id="three-dots-dropdown">
+        <button class="dots-menu-item" onclick="promptRoleLogin('SUPERADMIN')">👑 Super Admin</button>
+        <button class="dots-menu-item" onclick="promptRoleLogin('MANAGER')">👔 Manager</button>
+      </div>
+    </div>
+
+    <h2 id="gateway-app-name" style="color: var(--primary); font-weight: 800;">Sneda Kitchen POS</h2>
+    <p style="color: var(--text-dim); margin-top: 4px;">Select role to continue:</p>
+    
+    <div class="role-grid">
+      <div class="role-card cashier" onclick="promptRoleLogin('CASHIER')">
+        <div style="font-size: 2.2rem;">💳</div>
+        <h3>Cashier</h3>
+        <p>Billing & Counter</p>
+      </div>
+
+      <div class="role-card kitchen" onclick="promptRoleLogin('KITCHEN')">
+        <div style="font-size: 2.2rem;">🍳</div>
+        <h3>Kitchen</h3>
+        <p>Live Orders & Timer</p>
+      </div>
+
+      <div class="role-card waiter" onclick="promptRoleLogin('WAITER')">
+        <div style="font-size: 2.2rem;">🤵</div>
+        <h3>Waiter</h3>
+        <p>Take & Transfer</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- PASSWORD MODAL -->
+  <div id="login-overlay" class="modal-backdrop">
+    <div class="modal-box">
+      <h3 id="modal-role-title">Login</h3>
+      <div id="user-id-field" style="display: none;">
+        <input type="text" id="modal-user-id" class="login-input" placeholder="Staff ID (e.g. 101 or C1)">
+      </div>
+      <input type="password" id="modal-password" class="login-input" placeholder="Enter PIN / Password">
+      <button class="btn-submit" onclick="executeRoleLogin()">Confirm Login</button>
+      <button style="width: 100%; background: transparent; border: none; color: var(--text-dim); margin-top: 10px; cursor: pointer;" onclick="closeLoginModal()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- NUMBER SELECTION POPUP MODAL -->
+  <div id="slot-picker-modal" class="modal-backdrop">
+    <div class="modal-box">
+      <h3 id="slot-picker-title">Select Table Number</h3>
+      <div class="popup-slot-grid" id="popup-slot-grid-container"></div>
+      <button style="width: 100%; background: #334155; border: 1px solid #475569; color: var(--text); padding: 10px; border-radius: 8px; font-weight: 700; cursor: pointer;" onclick="closeSlotPickerModal()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- QUESTION-MARK CUSTOM ITEM MODAL -->
+  <div id="question-modal" class="modal-backdrop">
+    <div class="modal-box">
+      <h3>Add Custom Item (?)</h3>
+      <label style="font-size: 0.75rem; color: var(--text-dim);">1. Food / Item Name:</label>
+      <input type="text" id="qm-item-name" class="login-input" placeholder="e.g. Special Khichuri, Staff Meal">
+      
+      <label style="font-size: 0.75rem; color: var(--text-dim);">2. Routing Category:</label>
+      <select id="qm-item-kitchen" class="login-input" style="height: 44px;">
+        <option value="true">🍳 Kitchen Category (Cooked)</option>
+        <option value="false">🥤 Non-Kitchen (Drinks / Outside)</option>
+      </select>
+
+      <label style="font-size: 0.75rem; color: var(--text-dim);">3. Quantity (Pieces):</label>
+      <input type="number" id="qm-item-qty" class="login-input" value="1" min="1" max="50">
+
+      <button class="btn-submit" onclick="saveQuestionModalItem()">Add to Order</button>
+      <button style="width: 100%; background: transparent; border: none; color: var(--text-dim); margin-top: 10px; cursor: pointer;" onclick="closeQuestionModal()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- EDIT STAFF MEMBER MODAL -->
+  <div id="edit-staff-modal" class="modal-backdrop">
+    <div class="modal-box">
+      <h3>Edit Staff Details</h3>
+      <input type="hidden" id="edit-staff-original-id">
+      
+      <label style="font-size: 0.75rem; color: var(--text-dim);">Staff Member Name:</label>
+      <input type="text" id="edit-staff-name" class="login-input">
+
+      <label style="font-size: 0.75rem; color: var(--text-dim);">Salutation (Mr. / Miss):</label>
+      <select id="edit-staff-gender" class="login-input" style="height: 42px;">
+        <option value="M">Male (Mr.)</option>
+        <option value="F">Female (Miss)</option>
+      </select>
+
+      <label style="font-size: 0.75rem; color: var(--text-dim);">Staff Position / Title:</label>
+      <input type="text" id="edit-staff-position" class="login-input" placeholder="e.g. Assistant Cashier, Supervisor">
+
+      <label style="font-size: 0.75rem; color: var(--text-dim);">Login System Role:</label>
+      <select id="edit-staff-role" class="login-input" style="height: 42px;">
+        <option value="WAITER">Waiter Access Portal</option>
+        <option value="CASHIER">Cashier Access Portal</option>
+      </select>
+
+      <label style="font-size: 0.75rem; color: var(--text-dim);">Password (PIN):</label>
+      <input type="password" id="edit-staff-pass" class="login-input">
+
+      <button class="btn-submit" onclick="saveEditedStaffMember()">Save Changes</button>
+      <button style="width: 100%; background: transparent; border: none; color: var(--text-dim); margin-top: 10px; cursor: pointer;" onclick="closeEditStaffModal()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- APP TOP HEADER -->
+  <header>
+    <div>
+      <span class="logo" id="header-brand-name">Sneda Kitchen POS</span>
+      <span class="user-badge" id="app-user-badge" onclick="logoutSession()">User: Loading...</span>
+    </div>
+    <div id="header-nav-actions"></div>
+  </header>
+
+  <div class="main">
+
+    <!-- WAITER & CASHIER WIREFRAME VIEW -->
+    <div id="view-order-portal" class="view-section mobile-main">
+      
+      <div class="welcome-card">
+        <div class="welcome-title" id="portal-welcome-name">Welcome, Mr. XXXXX, (waiter)</div>
+        <div class="welcome-date" id="portal-live-date">Today Date is 12 December, 2026</div>
+      </div>
+
+      <div class="order-type-grid">
+        <button class="type-btn" id="btn-type-table" onclick="openSlotPopup('TABLE')">Table Order</button>
+        <button class="type-btn" id="btn-type-takeway" onclick="openSlotPopup('TAKEAWAY')">Take Way</button>
+        <button class="type-btn" id="btn-type-bolt" onclick="openSlotPopup('BOLT')">Bolt</button>
+      </div>
+
+      <div class="for-slot-headline" id="headline-selected-slot">
+        <span class="headline-warning">⚠️ No Table Selected Yet</span>
+      </div>
+
+      <div class="search-flex-row">
+        <input type="text" id="portal-search-bar" class="search-input-wire" placeholder="I am looking For....." oninput="handleSearchType()">
+        <button class="btn-question-mark" onclick="openQuestionModal()" title="Add Custom Item">?</button>
+      </div>
+
+      <div class="search-dropdown-list" id="portal-search-results"></div>
+
+      <div class="order-basket-section">
+        <div class="basket-title">For this total order is:</div>
+        <div id="basket-items-container">
+          <p style="color: var(--text-dim); font-size: 0.9rem;">No items added yet. Select a table and search food above.</p>
+        </div>
+
+        <button class="btn-transfer" onclick="transferToKitchen()">Transfer to Kitchen</button>
+      </div>
+
+      <div class="active-placed-card" id="active-placed-order-card">
+        <div class="active-placed-title">
+          <strong id="active-slot-placed-headline">Active Orders on Table</strong>
+          <small style="color:#f59e0b;">(Cancellation requires reason)</small>
+        </div>
+        <div id="active-placed-items-list"></div>
+        <button id="btn-cashier-finalize" style="width: 100%; background: #0284c7; color: white; border: none; padding: 12px; border-radius: 8px; font-weight: 800; cursor: pointer; margin-top: 10px; display: none;" onclick="clearActiveSlotBill()">Finalize Bill & Paid</button>
+      </div>
+
+    </div>
+
+    <!-- KITCHEN VIEW -->
+    <div id="view-kitchen" class="view-section wide-main">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h2 style="font-weight:800; font-size:1.4rem; color:#f8fafc;">🍳 Kitchen Display System (Live Cooking Cards)</h2>
+        <span style="font-size:0.85rem; color:var(--text-dim);">Real-Time Sync • Auto Consolidated</span>
+      </div>
+      <div class="k-tickets" id="kitchen-ticket-list"></div>
+    </div>
+
+    <!-- SUPER ADMIN & MANAGER SIDEBAR WORKSPACE (GO1 POS STYLE) -->
+    <div id="view-admin-dashboard" class="view-section">
+      <div class="admin-layout">
+        
+        <!-- LEFT SIDEBAR NAVIGATION -->
+        <aside class="admin-sidebar">
+          <div>
+            <div class="sidebar-brand-box">
+              <div style="font-weight:800; font-size:1.05rem; color:var(--text);" id="sidebar-user-title">Master Admin</div>
+              <span class="sidebar-role-tag tag-superadmin" id="sidebar-role-badge">SUPER ADMIN</span>
+            </div>
+
+            <nav class="sidebar-nav-list" id="sidebar-menu-container">
+              <button class="sidebar-btn active" id="nav-tab-dashboard" onclick="switchAdminSection('sec-dashboard')">📊 Dashboard & Top Staff</button>
+              <button class="sidebar-btn" id="nav-tab-kitchenlog" onclick="switchAdminSection('sec-kitchenlog')">⏱️ Kitchen Cooking Log</button>
+              <button class="sidebar-btn" id="nav-tab-audit" onclick="switchAdminSection('sec-audit')">🚨 Cancellation Audit</button>
+              <button class="sidebar-btn" id="nav-tab-staff" onclick="switchAdminSection('sec-staff')">👥 Staff & Positions</button>
+              <button class="sidebar-btn" id="nav-tab-menu" onclick="switchAdminSection('sec-menu')">🍲 Menu Items</button>
+              <button class="sidebar-btn" id="nav-tab-theme" onclick="switchAdminSection('sec-theme')">🎨 Theme & Branding</button>
+              <button class="sidebar-btn" id="nav-tab-permissions" onclick="switchAdminSection('sec-permissions')" style="border: 1px dashed #ef4444; color:#fca5a5;">🔐 Manager Permissions</button>
+            </nav>
+          </div>
+
+          <div style="padding-top:14px; border-top:1px solid var(--border); display:flex; flex-direction:column; gap:8px;">
+            <button class="sidebar-btn" onclick="switchManagerTab('view-order-portal')" style="background:rgba(37, 99, 235, 0.15); color:#60a5fa;">📱 Open Order Portal</button>
+            <button class="sidebar-btn" onclick="switchManagerTab('view-kitchen')" style="background:rgba(245, 158, 11, 0.15); color:#fbbf24;">🍳 Open Kitchen KDS</button>
+          </div>
+        </aside>
+
+        <!-- RIGHT MAIN CONTENT AREA -->
+        <main class="admin-content-area">
+
+          <!-- SECTION 1: DASHBOARD & LEADERBOARD -->
+          <div id="sec-dashboard" class="admin-section-panel active">
+            <h2 style="font-weight:800; margin-bottom:14px;">📊 Executive Dashboard & Staff Leaderboard</h2>
+
+            <div class="kpi-grid">
+              <div class="kpi-card">
+                <div class="kpi-label">Active Running Tables</div>
+                <div class="kpi-value" id="kpi-active-tables" style="color:#38bdf8;">0</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Kitchen Orders Completed</div>
+                <div class="kpi-value" id="kpi-completed-kitchen" style="color:#10b981;">0</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Cancelled Items Logged</div>
+                <div class="kpi-value" id="kpi-cancelled-count" style="color:#ef4444;">0</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Total Menu Items</div>
+                <div class="kpi-value" id="kpi-menu-count" style="color:#f59e0b;">0</div>
+              </div>
+            </div>
+
+            <div class="manager-card-section">
+              <div class="title" style="margin-bottom:8px; font-weight:800; font-size:1.05rem;">🏆 Staff Order Performance (Daily Leaderboard)</div>
+              <table class="staff-table">
+                <thead>
+                  <tr style="background:var(--card);">
+                    <th>Rank</th>
+                    <th>Staff Member</th>
+                    <th>Position / Role</th>
+                    <th>Total Orders Punched</th>
+                  </tr>
+                </thead>
+                <tbody id="manager-leaderboard-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- SECTION 2: KITCHEN COOKING DURATION LOG -->
+          <div id="sec-kitchenlog" class="admin-section-panel">
+            <div class="manager-card-section">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+                <div>
+                  <h2 style="font-weight:800; font-size:1.25rem; color:#38bdf8;">⏱️ Kitchen Cooking Duration Log (Only Kitchen Food)</h2>
+                  <p style="font-size:0.8rem; color:var(--text-dim); margin-top:2px;">Sorted strictly newest to oldest (Latest completed order stays on top):</p>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <label style="font-size:0.85rem; font-weight:700;">Filter by Date:</label>
+                  <input type="date" id="mgr-history-datepicker" class="manager-input" style="padding:6px 10px; width:auto;" onchange="filterManagerHistoryByDate()">
+                  <button onclick="clearHistoryDateFilter()" style="background:var(--card); border:1px solid var(--border); color:var(--text); padding:6px 12px; border-radius:6px; cursor:pointer; font-size:0.8rem; font-weight:700;">Show All</button>
+                </div>
+              </div>
+
+              <table class="staff-table">
+                <thead>
+                  <tr style="background:var(--card);">
+                    <th>Completed Time</th>
+                    <th>Date</th>
+                    <th>Table / Slot</th>
+                    <th>Kitchen Cooked Food & Qty</th>
+                    <th>Exact Cooking Duration</th>
+                    <th>Ordered By</th>
+                  </tr>
+                </thead>
+                <tbody id="manager-history-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- SECTION 3: CANCELLATION AUDIT LOG -->
+          <div id="sec-audit" class="admin-section-panel">
+            <div class="manager-card-section">
+              <h2 style="font-weight:800; font-size:1.25rem; color:#f87171; margin-bottom:6px;">🚨 Order Cancellation & Modification Audit Trail</h2>
+              <p style="font-size:0.8rem; color:var(--text-dim); margin-bottom:12px;">Who cancelled what, at what time, from which table, and why:</p>
+              <table class="staff-table">
+                <thead>
+                  <tr style="background:rgba(239, 68, 68, 0.15);">
+                    <th>Date & Time</th>
+                    <th>Table/Slot</th>
+                    <th>Item Cancelled</th>
+                    <th>Qty</th>
+                    <th>Cancelled By</th>
+                    <th>Reason</th>
+                  </tr>
+                </thead>
+                <tbody id="manager-audit-log-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- SECTION 4: STAFF & POSITIONS -->
+          <div id="sec-staff" class="admin-section-panel">
+            <div class="manager-card-section">
+              <h2 style="font-weight:800; font-size:1.25rem; margin-bottom:12px;">👥 Staff Accounts & Positions</h2>
+              <table class="staff-table">
+                <thead>
+                  <tr style="background:var(--card);">
+                    <th>ID</th>
+                    <th>Name & Title</th>
+                    <th>Staff Position</th>
+                    <th>System Role</th>
+                    <th>Password</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="manager-staff-tbody"></tbody>
+              </table>
+
+              <div id="staff-add-form-wrapper" style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border);">
+                <div style="font-weight:800; font-size:0.9rem; margin-bottom:10px;">Add New Staff Member (With Custom Position)</div>
+                <div class="manager-form">
+                  <input type="text" id="mgr-new-id" class="manager-input" placeholder="ID (e.g. 104 or C2)" style="max-width: 110px;">
+                  <select id="mgr-new-gender" class="manager-input" style="max-width: 130px;">
+                    <option value="M">Mr. (Male)</option>
+                    <option value="F">Miss (Female)</option>
+                  </select>
+                  <input type="text" id="mgr-new-name" class="manager-input" placeholder="Staff Name" style="min-width: 130px;">
+                  <input type="text" id="mgr-new-position" class="manager-input" placeholder="Position: e.g. Supervisor, Assistant Cashier" style="min-width: 180px;">
+                  <select id="mgr-new-role" class="manager-input" style="max-width: 120px;">
+                    <option value="WAITER">Waiter</option>
+                    <option value="CASHIER">Cashier</option>
+                  </select>
+                  <input type="password" id="mgr-new-pass" class="manager-input" placeholder="Password" style="max-width: 120px;">
+                  <button class="btn-add" onclick="managerAddNewStaffMember()">Add Account</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 5: MENU ITEMS MANAGEMENT -->
+          <div id="sec-menu" class="admin-section-panel">
+            <div class="manager-card-section">
+              <h2 style="font-weight:800; font-size:1.25rem; margin-bottom:12px;">🍲 Menu Items Management (<span id="mgr-total-items">0</span>)</h2>
+              <div id="menu-add-form-wrapper" class="manager-form">
+                <input type="text" id="mgr-new-item" class="manager-input" placeholder="New food or beverage name...">
+                <select id="mgr-new-item-type" class="manager-input" style="max-width: 180px;">
+                  <option value="true">🍳 Kitchen Cooked</option>
+                  <option value="false">🥤 Direct / Drinks</option>
+                </select>
+                <button class="btn-add" onclick="managerAddNewMenuItem()">Add Item</button>
+              </div>
+              <ul id="manager-menu-list" style="list-style:none;"></ul>
+            </div>
+          </div>
+
+          <!-- SECTION 6: THEME & BRANDING -->
+          <div id="sec-theme" class="admin-section-panel">
+            <div class="manager-card-section">
+              <h2 style="font-weight:800; font-size:1.25rem; margin-bottom:12px;">🎨 Full Theme, Colors & Typography Customizer</h2>
+              <div id="theme-edit-controls-wrapper">
+                <div class="manager-form">
+                  <div style="flex: 2; min-width: 180px;">
+                    <label style="font-size: 0.75rem; color: var(--text-dim);">Restaurant Name:</label>
+                    <input type="text" id="mgr-set-appname" class="manager-input" style="width: 100%;">
+                  </div>
+                  <div style="flex: 1.5; min-width: 160px;">
+                    <label style="font-size: 0.75rem; color: var(--text-dim);">Font Family:</label>
+                    <select id="mgr-set-font" class="manager-input" style="width: 100%; height: 40px;">
+                      <option value='-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'>System Modern</option>
+                      <option value='"Poppins", sans-serif'>Poppins Rounded</option>
+                      <option value='"Roboto", sans-serif'>Roboto Classic</option>
+                      <option value='"Inter", sans-serif'>Inter Clean</option>
+                      <option value='Georgia, serif'>Georgia Serif</option>
+                      <option value='"Courier New", monospace'>Monospace Code</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div style="margin-top: 10px; font-size:0.85rem; font-weight:700;">Color Customization</div>
+                <div class="manager-form" style="margin-top: 6px;">
+                  <div class="color-picker-box"><label>Background:</label><input type="color" id="mgr-color-bg"></div>
+                  <div class="color-picker-box"><label>Surface/Card:</label><input type="color" id="mgr-color-surface"></div>
+                  <div class="color-picker-box"><label>Border:</label><input type="color" id="mgr-color-border"></div>
+                  <div class="color-picker-box"><label>Text Color:</label><input type="color" id="mgr-color-text"></div>
+                  <div class="color-picker-box"><label>Primary Accent:</label><input type="color" id="mgr-color-primary"></div>
+                </div>
+
+                <div style="margin-top: 14px; display: flex; gap: 8px;">
+                  <button class="btn-add" onclick="saveCustomBrandingTheme()">Save Colors & Theme</button>
+                  <button onclick="resetDefaultThemeColors()" style="background:var(--card); color:var(--text); border:1px solid var(--border); padding:10px 16px; border-radius:6px; cursor:pointer; font-weight:600;">Reset Defaults</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 7: SUPER ADMIN PERMISSION CONTROLLER -->
+          <div id="sec-permissions" class="admin-section-panel">
+            <div class="manager-card-section" style="border-color: #ef4444;">
+              <h2 style="font-weight:800; font-size:1.25rem; color:#fca5a5; margin-bottom:6px;">🔐 Manager Role Access & Permission Controller</h2>
+              <p style="font-size:0.82rem; color:var(--text-dim); margin-bottom:16px;">Control exactly what the Manager can View or Edit when logged into the Manager Panel:</p>
+
+              <!-- System PINs Editor -->
+              <div style="background:rgba(15, 23, 42, 0.5); padding:14px; border-radius:10px; margin-bottom:18px; border:1px solid var(--border);">
+                <div style="font-weight:800; font-size:0.9rem; margin-bottom:10px; color:#38bdf8;">Master System Passwords</div>
+                <div class="manager-form" style="margin-bottom:0;">
+                  <div>
+                    <label style="font-size:0.75rem; color:var(--text-dim);">Super Admin PIN:</label>
+                    <input type="text" id="perm-superadmin-pin" class="manager-input" style="max-width:140px;">
+                  </div>
+                  <div>
+                    <label style="font-size:0.75rem; color:var(--text-dim);">Manager PIN:</label>
+                    <input type="text" id="perm-manager-pin" class="manager-input" style="max-width:140px;">
+                  </div>
+                  <div>
+                    <label style="font-size:0.75rem; color:var(--text-dim);">Kitchen PIN:</label>
+                    <input type="text" id="perm-kitchen-pin" class="manager-input" style="max-width:140px;">
+                  </div>
+                </div>
+              </div>
+
+              <!-- Granular Permission Checkboxes -->
+              <div class="perm-row">
+                <div>
+                  <strong>📊 Dashboard & Staff Leaderboard</strong>
+                  <div style="font-size:0.75rem; color:var(--text-dim);">View KPIs and top performing waiters</div>
+                </div>
+                <div class="perm-controls">
+                  <label class="perm-checkbox-label"><input type="checkbox" id="chk-view-dashboard"> Can View</label>
+                </div>
+              </div>
+
+              <div class="perm-row">
+                <div>
+                  <strong>⏱️ Kitchen Cooking Duration Log</strong>
+                  <div style="font-size:0.75rem; color:var(--text-dim);">View kitchen preparation timing reports</div>
+                </div>
+                <div class="perm-controls">
+                  <label class="perm-checkbox-label"><input type="checkbox" id="chk-view-kitchenlog"> Can View</label>
+                </div>
+              </div>
+
+              <div class="perm-row">
+                <div>
+                  <strong>🚨 Order Cancellation Audit Trail</strong>
+                  <div style="font-size:0.75rem; color:var(--text-dim);">View cancelled items and reasons</div>
+                </div>
+                <div class="perm-controls">
+                  <label class="perm-checkbox-label"><input type="checkbox" id="chk-view-audit"> Can View</label>
+                </div>
+              </div>
+
+              <div class="perm-row">
+                <div>
+                  <strong>👥 Staff Accounts & Positions</strong>
+                  <div style="font-size:0.75rem; color:var(--text-dim);">View staff list or Add/Edit/Delete accounts</div>
+                </div>
+                <div class="perm-controls">
+                  <label class="perm-checkbox-label"><input type="checkbox" id="chk-view-staff"> Can View</label>
+                  <label class="perm-checkbox-label" style="color:#f59e0b;"><input type="checkbox" id="chk-edit-staff"> Can Edit / Add</label>
+                </div>
+              </div>
+
+              <div class="perm-row">
+                <div>
+                  <strong>🍲 Menu Items Management</strong>
+                  <div style="font-size:0.75rem; color:var(--text-dim);">View menu or Add/Delete dishes</div>
+                </div>
+                <div class="perm-controls">
+                  <label class="perm-checkbox-label"><input type="checkbox" id="chk-view-menu"> Can View</label>
+                  <label class="perm-checkbox-label" style="color:#f59e0b;"><input type="checkbox" id="chk-edit-menu"> Can Edit / Add</label>
+                </div>
+              </div>
+
+              <div class="perm-row">
+                <div>
+                  <strong>🎨 Theme & Branding Settings</strong>
+                  <div style="font-size:0.75rem; color:var(--text-dim);">Change restaurant name, colors, and fonts</div>
+                </div>
+                <div class="perm-controls">
+                  <label class="perm-checkbox-label"><input type="checkbox" id="chk-view-theme"> Can View</label>
+                  <label class="perm-checkbox-label" style="color:#f59e0b;"><input type="checkbox" id="chk-edit-theme"> Can Edit</label>
+                </div>
+              </div>
+
+              <button class="btn-add" style="width:100%; padding:14px; font-size:1rem; margin-top:10px;" onclick="saveManagerPermissions()">💾 Save Permissions & Passwords</button>
+            </div>
+          </div>
+
+        </main>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // 0. FIREBASE REALTIME INITIALIZATION
+    const firebaseConfig = {
+      databaseURL: "https://sneda-restaurant-default-rtdb.firebaseio.com/"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // Default Configurations & Granular Permissions
+    const defaultSettings = {
+      appName: "Sneda Kitchen POS",
+      accentColor: "#2563eb",
+      bgColor: "#0f172a",
+      surfaceColor: "#1e293b",
+      borderColor: "#475569",
+      textColor: "#f8fafc",
+      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    };
+
+    const defaultRoleConfig = {
+      superAdminPass: "9999",
+      managerPass: "1234",
+      kitchenPass: "5555"
+    };
+
+    const defaultManagerPerms = {
+      viewDashboard: true,
+      viewKitchenLog: true,
+      viewAudit: true,
+      viewStaff: true,
+      editStaff: false, // Read-only by default unless Super Admin grants edit
+      viewMenu: true,
+      editMenu: false,
+      viewTheme: false,
+      editTheme: false
+    };
+
+    const initialCashiers = [
+      { id: "C1", name: "Charity", gender: "F", position: "Cashier", pass: "4444" }
+    ];
+
+    const initialWaiters = [
+      { id: "101", name: "Rahim", gender: "M", position: "Waiter", pass: "1111" },
+      { id: "102", name: "Karim", gender: "M", position: "Waiter", pass: "2222" },
+      { id: "103", name: "Fatima", gender: "F", position: "Floor Supervisor", pass: "3333" }
+    ];
+
+    const rawDefaultMenu = [
+      { name: "Aloo Gobi", isKitchen: true },
+      { name: "Aloo Paratha", isKitchen: true },
+      { name: "Americano (Black Coffee)", isKitchen: false },
+      { name: "Beef Biryani", isKitchen: true },
+      { name: "Bhajia Pav", isKitchen: true },
+      { name: "Bhel Puri", isKitchen: true },
+      { name: "Bhindi Do Pyaza", isKitchen: true },
+      { name: "Butter Chicken", isKitchen: true },
+      { name: "Butter Naan", isKitchen: true },
+      { name: "Butter / Podi Idli", isKitchen: true },
+      { name: "Cafe Latte", isKitchen: false },
+      { name: "Cappuccino", isKitchen: false },
+      { name: "Cardamom Lassi", isKitchen: false },
+      { name: "Cheese Dosa", isKitchen: true },
+      { name: "Cheese Sandwich & Fries", isKitchen: true },
+      { name: "Cheese Uttapam", isKitchen: true },
+      { name: "Chicken 65", isKitchen: true },
+      { name: "Chicken Biryani", isKitchen: true },
+      { name: "Chicken Fried Rice", isKitchen: true },
+      { name: "Chicken Hot Pot Noodles", isKitchen: true },
+      { name: "Chicken in Black Pepper Sauce", isKitchen: true },
+      { name: "Chicken Noodles", isKitchen: true },
+      { name: "Chicken Samosa", isKitchen: true },
+      { name: "Chicken Tikka Roll", isKitchen: true },
+      { name: "Chicken Tikka Skewers", isKitchen: true },
+      { name: "Chilli Bhajia (5pcs)", isKitchen: true },
+      { name: "Chilli Chicken", isKitchen: true },
+      { name: "Chilli Paneer", isKitchen: true },
+      { name: "Chole Bhature", isKitchen: true },
+      { name: "Coca-Cola 300ml", isKitchen: false },
+      { name: "Coca-Cola 450ml", isKitchen: false },
+      { name: "Coconut Chutney", isKitchen: false },
+      { name: "Cool Coffee Soda", isKitchen: false },
+      { name: "Dabeli", isKitchen: true },
+      { name: "Dahi Bhalla / Vada", isKitchen: true },
+      { name: "Dahi Puri", isKitchen: true },
+      { name: "Dal Chawal Bowl", isKitchen: true },
+      { name: "Dal Khichdi Bowl", isKitchen: true },
+      { name: "Dal Tadka", isKitchen: true },
+      { name: "Dal Vada", isKitchen: true },
+      { name: "Deluxe Non-Veg Thali", isKitchen: true },
+      { name: "Deluxe Veg Thali", isKitchen: true },
+      { name: "Dhokla", isKitchen: true },
+      { name: "Egg Biryani", isKitchen: true },
+      { name: "Egg Fried Rice", isKitchen: true },
+      { name: "Egg Hot Pot Noodles", isKitchen: true },
+      { name: "Espresso", isKitchen: false },
+      { name: "Extra Bhature", isKitchen: true },
+      { name: "Extra Pav Bread", isKitchen: false },
+      { name: "Fafda", isKitchen: true },
+      { name: "Fanta 300ml", isKitchen: false },
+      { name: "Fanta 450ml", isKitchen: false },
+      { name: "French Fries", isKitchen: true },
+      { name: "Fresh Lime Soda", isKitchen: false },
+      { name: "Fresh Orange Juice", isKitchen: false },
+      { name: "Fresh Pineapple Juice", isKitchen: false },
+      { name: "Fresh Watermelon Juice", isKitchen: false },
+      { name: "Garlic Naan", isKitchen: true },
+      { name: "Ghanaian Shito", isKitchen: false },
+      { name: "Ginger Tea", isKitchen: false },
+      { name: "Green Smoothie", isKitchen: false },
+      { name: "Jaljeera Soda", isKitchen: false },
+      { name: "Jeera Rice", isKitchen: true },
+      { name: "Kachori Chaat", isKitchen: true },
+      { name: "Kachumber Salad", isKitchen: false },
+      { name: "Kadhi Chawal Bowl", isKitchen: true },
+      { name: "Kesar Lassi", isKitchen: false },
+      { name: "Lachha Paratha", isKitchen: true },
+      { name: "Lemon Tea", isKitchen: false },
+      { name: "Lollipop Chicken", isKitchen: true },
+      { name: "Mango Smoothie", isKitchen: false },
+      { name: "Masala Dosa", isKitchen: true },
+      { name: "Masala Soda", isKitchen: false },
+      { name: "Masala Tea", isKitchen: false },
+      { name: "Medu Vada", isKitchen: true },
+      { name: "Mint Chutney", isKitchen: false },
+      { name: "Mixed Pakora Plate", isKitchen: true },
+      { name: "Mutton Chettinad", isKitchen: true },
+      { name: "Mutton Dum Biryani", isKitchen: true },
+      { name: "Mutton Rogan Josh", isKitchen: true },
+      { name: "Namak Para", isKitchen: false },
+      { name: "Nescafe", isKitchen: false },
+      { name: "Onion Pakoda Plate", isKitchen: true },
+      { name: "Onion Uttapam", isKitchen: true },
+      { name: "Pakwan", isKitchen: false },
+      { name: "Paneer Butter Masala", isKitchen: true },
+      { name: "Paneer Bhurji Roll", isKitchen: true },
+      { name: "Paneer Dosa", isKitchen: true },
+      { name: "Paneer Paratha", isKitchen: true },
+      { name: "Pani Puri / Golgappa", isKitchen: true },
+      { name: "Pani Puri Pack", isKitchen: false },
+      { name: "Papad", isKitchen: true },
+      { name: "Papdi Chaat", isKitchen: true },
+      { name: "Pav Bhaji", isKitchen: true },
+      { name: "Plain Dosa", isKitchen: true },
+      { name: "Plain Idli", isKitchen: true },
+      { name: "Plain Lassi", isKitchen: false },
+      { name: "Plain Naan", isKitchen: true },
+      { name: "Plain Paratha", isKitchen: true },
+      { name: "Poori Sabji", isKitchen: true },
+      { name: "Prawn 65", isKitchen: true },
+      { name: "Pulled Chicken Sandwich & Fries", isKitchen: true },
+      { name: "Punjabi Samosa", isKitchen: true },
+      { name: "Raj Kachori", isKitchen: true },
+      { name: "Raita", isKitchen: false },
+      { name: "Round Papadi", isKitchen: false },
+      { name: "Samosa Chaat", isKitchen: true },
+      { name: "Samosa Pav", isKitchen: true },
+      { name: "Schezwan Fried Rice", isKitchen: true },
+      { name: "Schezwan Noodles (Chicken)", isKitchen: true },
+      { name: "Schezwan Noodles (Veg)", isKitchen: true },
+      { name: "Sev Puri", isKitchen: true },
+      { name: "Small Non-Veg Thali", isKitchen: true },
+      { name: "Small Veg Thali", isKitchen: true },
+      { name: "Spinach Smoothie", isKitchen: false },
+      { name: "Sprite 450ml", isKitchen: false },
+      { name: "Steamed Rice", isKitchen: true },
+      { name: "Sugarcane Juice", isKitchen: false },
+      { name: "Tandoori Butter Roti", isKitchen: true },
+      { name: "Tandoori Chicken", isKitchen: true },
+      { name: "Tandoori Roti", isKitchen: true },
+      { name: "Tawa Chapati", isKitchen: true },
+      { name: "Tamarind Chutney", isKitchen: false },
+      { name: "Vada Pav", isKitchen: true },
+      { name: "Veg Fried Rice", isKitchen: true },
+      { name: "Veg Hakka Noodles", isKitchen: true },
+      { name: "Veg Manchurian", isKitchen: true },
+      { name: "Vegetable Sandwich & Fries", isKitchen: true },
+      { name: "Vegetables Dum Biryani", isKitchen: true },
+      { name: "Vegetables Spring Roll", isKitchen: true },
+      { name: "Vegetables Uttapam", isKitchen: true },
+      { name: "Vegetarian Hot Pot Noodles", isKitchen: true },
+      { name: "Voltic Mineral Water", isKitchen: false }
+    ];
+
+    // State
+    let globalActiveOrders = {};
+    let globalSettings = defaultSettings;
+    let globalRoleConfig = defaultRoleConfig;
+    let globalManagerPerms = defaultManagerPerms;
+    let globalCashiers = initialCashiers;
+    let globalWaiters = initialWaiters;
+    let globalMenu = rawDefaultMenu;
+    let globalAuditLogs = [];
+    let globalKitchenPrepHistory = [];
+
+    let currentUser = JSON.parse(sessionStorage.getItem('sneda_active_role_user') || 'null');
+    let pendingRoleLogin = null;
+
+    let activeOrderType = null;
+    let selectedSlotNumber = null;
+    let currentDraftBasket = [];
+    let selectedHistoryFilterDate = null;
+
+    // Realtime Listeners
+    db.ref('active_orders').on('value', snap => {
+      globalActiveOrders = snap.val() || {};
+      renderKitchenDisplay();
+      renderActivePlacedOrders();
+      if (isAdminOrManager()) renderAdminPanel();
+    });
+
+    db.ref('settings').on('value', snap => {
+      if (snap.exists()) globalSettings = snap.val();
+      applyBranding();
+    });
+
+    db.ref('role_config').on('value', snap => {
+      if (snap.exists()) globalRoleConfig = { ...defaultRoleConfig, ...snap.val() };
+      if (isAdminOrManager()) renderAdminPanel();
+    });
+
+    db.ref('manager_permissions').on('value', snap => {
+      if (snap.exists()) globalManagerPerms = { ...defaultManagerPerms, ...snap.val() };
+      if (isAdminOrManager()) applySidebarPermissions();
+    });
+
+    db.ref('cashiers').on('value', snap => {
+      if (snap.exists()) globalCashiers = snap.val();
+      if (isAdminOrManager()) renderAdminPanel();
+    });
+
+    db.ref('waiters').on('value', snap => {
+      if (snap.exists()) globalWaiters = snap.val();
+      if (isAdminOrManager()) renderAdminPanel();
+    });
+
+    db.ref('menu').on('value', snap => {
+      if (snap.exists()) globalMenu = snap.val();
+      if (isAdminOrManager()) renderAdminPanel();
+    });
+
+    db.ref('audit_logs').on('value', snap => {
+      globalAuditLogs = snap.val() || [];
+      if (isAdminOrManager()) renderAdminPanel();
+    });
+
+    db.ref('kitchen_prep_history').on('value', snap => {
+      globalKitchenPrepHistory = snap.val() || [];
+      if (isAdminOrManager()) renderAdminPanel();
+    });
+
+    function isAdminOrManager() {
+      return currentUser && (currentUser.role === 'SUPERADMIN' || currentUser.role === 'MANAGER');
+    }
+
+    // Three-Dots Dropdown Handlers
+    function toggleThreeDotsMenu(e) {
+      e.stopPropagation();
+      const drop = document.getElementById('three-dots-dropdown');
+      drop.style.display = (drop.style.display === 'flex') ? 'none' : 'flex';
+    }
+
+    function closeThreeDotsOutside(e) {
+      const drop = document.getElementById('three-dots-dropdown');
+      if (drop && e.target.id !== 'three-dots-trigger') {
+        drop.style.display = 'none';
+      }
+    }
+
+    function applyBranding() {
+      const st = globalSettings;
+      document.documentElement.style.setProperty('--primary', st.accentColor || '#2563eb');
+      document.documentElement.style.setProperty('--bg', st.bgColor || '#0f172a');
+      document.documentElement.style.setProperty('--surface', st.surfaceColor || '#1e293b');
+      document.documentElement.style.setProperty('--card', st.surfaceColor || '#334155');
+      document.documentElement.style.setProperty('--border', st.borderColor || '#475569');
+      document.documentElement.style.setProperty('--text', st.textColor || '#f8fafc');
+      document.documentElement.style.setProperty('--font-family', st.fontFamily || 'sans-serif');
+
+      document.getElementById('doc-title').innerText = st.appName;
+      document.getElementById('gateway-app-name').innerText = st.appName;
+      document.getElementById('header-brand-name').innerText = st.appName;
+
+      const mName = document.getElementById('mgr-set-appname');
+      const mFont = document.getElementById('mgr-set-font');
+      const mBg = document.getElementById('mgr-color-bg');
+      const mSurf = document.getElementById('mgr-color-surface');
+      const mBrd = document.getElementById('mgr-color-border');
+      const mTxt = document.getElementById('mgr-color-text');
+      const mPri = document.getElementById('mgr-color-primary');
+
+      if (mName) mName.value = st.appName;
+      if (mFont) mFont.value = st.fontFamily || '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      if (mBg) mBg.value = st.bgColor || '#0f172a';
+      if (mSurf) mSurf.value = st.surfaceColor || '#1e293b';
+      if (mBrd) mBrd.value = st.borderColor || '#475569';
+      if (mTxt) mTxt.value = st.textColor || '#f8fafc';
+      if (mPri) mPri.value = st.accentColor || '#2563eb';
+    }
+
+    // Auth Handlers
+    function promptRoleLogin(role) {
+      pendingRoleLogin = role;
+      const label = role === 'SUPERADMIN' ? 'Super Admin' : role;
+      document.getElementById('modal-role-title').innerText = `${label} Login`;
+      document.getElementById('user-id-field').style.display = (role === 'WAITER' || role === 'CASHIER') ? 'block' : 'none';
+      document.getElementById('modal-user-id').placeholder = (role === 'CASHIER') ? "Cashier ID (e.g. C1)" : "Waiter ID (e.g. 101)";
+      document.getElementById('modal-password').value = '';
+      document.getElementById('modal-user-id').value = '';
+      document.getElementById('login-overlay').style.display = 'flex';
+    }
+
+    function closeLoginModal() {
+      document.getElementById('login-overlay').style.display = 'none';
+      pendingRoleLogin = null;
+    }
+
+    function executeRoleLogin() {
+      const pass = document.getElementById('modal-password').value.trim();
+      const cfg = globalRoleConfig;
+
+      if (pendingRoleLogin === 'SUPERADMIN') {
+        if (pass === (cfg.superAdminPass || '9999')) {
+          currentUser = { role: 'SUPERADMIN', name: 'Super Admin', position: 'Owner / Super Admin', salutation: 'Mr.' };
+        } else return alert('Incorrect Super Admin PIN!');
+      } else if (pendingRoleLogin === 'MANAGER') {
+        if (pass === (cfg.managerPass || '1234')) {
+          currentUser = { role: 'MANAGER', name: 'Restaurant Manager', position: 'Manager', salutation: 'Mr.' };
+        } else return alert('Incorrect Manager PIN!');
+      } else if (pendingRoleLogin === 'KITCHEN') {
+        if (pass === (cfg.kitchenPass || '5555')) {
+          currentUser = { role: 'KITCHEN', name: 'Kitchen Chef', position: 'Chef', salutation: 'Chef' };
+        } else return alert('Incorrect Kitchen Password!');
+      } else if (pendingRoleLogin === 'CASHIER') {
+        const uId = document.getElementById('modal-user-id').value.trim();
+        const found = globalCashiers.find(c => c.id === uId && c.pass === pass);
+        if (found) {
+          const salutation = found.gender === 'F' ? 'Miss' : 'Mr.';
+          currentUser = { role: 'CASHIER', name: found.name, id: found.id, position: found.position || 'Cashier', gender: found.gender, salutation: salutation };
+        } else return alert('Invalid Cashier ID or Password!');
+      } else if (pendingRoleLogin === 'WAITER') {
+        const waiterId = document.getElementById('modal-user-id').value.trim();
+        const found = globalWaiters.find(w => w.id === waiterId && w.pass === pass);
+        if (found) {
+          const salutation = found.gender === 'F' ? 'Miss' : 'Mr.';
+          currentUser = { role: 'WAITER', name: found.name, id: found.id, position: found.position || 'Waiter', gender: found.gender, salutation: salutation };
+        } else return alert('Invalid Waiter ID or Password!');
+      }
+
+      sessionStorage.setItem('sneda_active_role_user', JSON.stringify(currentUser));
+      document.getElementById('login-overlay').style.display = 'none';
+      initAppSession();
+    }
+
+    function logoutSession() {
+      if (confirm('Do you want to logout?')) {
+        sessionStorage.removeItem('sneda_active_role_user');
+        currentUser = null;
+        document.getElementById('role-selector-screen').style.display = 'flex';
+      }
+    }
+
+    function initAppSession() {
+      applyBranding();
+      if (!currentUser) {
+        document.getElementById('role-selector-screen').style.display = 'flex';
+        return;
+      }
+      document.getElementById('role-selector-screen').style.display = 'none';
+      document.getElementById('app-user-badge').innerText = `${currentUser.name} (${currentUser.position || currentUser.role}) ↩ Logout`;
+
+      document.querySelectorAll('.view-section').forEach(v => v.style.display = 'none');
+      const navWrap = document.getElementById('header-nav-actions');
+      navWrap.innerHTML = '';
+
+      if (currentUser.role === 'WAITER' || currentUser.role === 'CASHIER') {
+        setupOrderPortalUI();
+        document.getElementById('view-order-portal').style.display = 'block';
+        if (currentUser.role === 'CASHIER') {
+          document.getElementById('btn-cashier-finalize').style.display = 'block';
+        }
+      } else if (currentUser.role === 'KITCHEN') {
+        document.getElementById('view-kitchen').style.display = 'block';
+      } else if (isAdminOrManager()) {
+        navWrap.innerHTML = `
+          <button class="user-badge" style="background:var(--primary); color:white;" onclick="switchManagerTab('view-admin-dashboard')">Control Panel</button>
+          <button class="user-badge" onclick="switchManagerTab('view-order-portal')">Order Portal</button>
+          <button class="user-badge" onclick="switchManagerTab('view-kitchen')">Kitchen KDS</button>
+        `;
+        setupOrderPortalUI();
+        document.getElementById('btn-cashier-finalize').style.display = 'block';
+        document.getElementById('view-admin-dashboard').style.display = 'block';
+        applySidebarPermissions();
+        renderAdminPanel();
+      }
+
+      renderKitchenDisplay();
+    }
+
+    function switchManagerTab(viewId) {
+      document.querySelectorAll('.view-section').forEach(v => v.style.display = 'none');
+      document.getElementById(viewId).style.display = 'block';
+      if (viewId === 'view-order-portal') setupOrderPortalUI();
+      if (viewId === 'view-admin-dashboard') {
+        applySidebarPermissions();
+        renderAdminPanel();
+      }
+    }
+
+    // SIDEBAR NAVIGATION SWITCHER
+    function switchAdminSection(sectionId) {
+      document.querySelectorAll('.admin-section-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.sidebar-btn').forEach(b => b.classList.remove('active'));
+
+      const targetPanel = document.getElementById(sectionId);
+      if (targetPanel) targetPanel.classList.add('active');
+
+      const mapBtn = {
+        'sec-dashboard': 'nav-tab-dashboard',
+        'sec-kitchenlog': 'nav-tab-kitchenlog',
+        'sec-audit': 'nav-tab-audit',
+        'sec-staff': 'nav-tab-staff',
+        'sec-menu': 'nav-tab-menu',
+        'sec-theme': 'nav-tab-theme',
+        'sec-permissions': 'nav-tab-permissions'
+      };
+      const btn = document.getElementById(mapBtn[sectionId]);
+      if (btn) btn.classList.add('active');
+    }
+
+    // APPLY PERMISSIONS BASED ON SUPERADMIN vs MANAGER
+    function applySidebarPermissions() {
+      const isSuper = currentUser && currentUser.role === 'SUPERADMIN';
+      const perms = globalManagerPerms;
+
+      const titleEl = document.getElementById('sidebar-user-title');
+      const badgeEl = document.getElementById('sidebar-role-badge');
+      if (isSuper) {
+        titleEl.innerText = 'Super Admin';
+        badgeEl.innerText = 'MASTER ACCESS';
+        badgeEl.className = 'sidebar-role-tag tag-superadmin';
+      } else {
+        titleEl.innerText = 'Manager Panel';
+        badgeEl.innerText = 'MANAGER ACCESS';
+        badgeEl.className = 'sidebar-role-tag tag-manager';
+      }
+
+      // Sidebar tabs visibility
+      document.getElementById('nav-tab-dashboard').style.display = (isSuper || perms.viewDashboard) ? 'flex' : 'none';
+      document.getElementById('nav-tab-kitchenlog').style.display = (isSuper || perms.viewKitchenLog) ? 'flex' : 'none';
+      document.getElementById('nav-tab-audit').style.display = (isSuper || perms.viewAudit) ? 'flex' : 'none';
+      document.getElementById('nav-tab-staff').style.display = (isSuper || perms.viewStaff) ? 'flex' : 'none';
+      document.getElementById('nav-tab-menu').style.display = (isSuper || perms.viewMenu) ? 'flex' : 'none';
+      document.getElementById('nav-tab-theme').style.display = (isSuper || perms.viewTheme) ? 'flex' : 'none';
+      document.getElementById('nav-tab-permissions').style.display = isSuper ? 'flex' : 'none';
+
+      // Edit controls visibility for Manager
+      const staffAddWrap = document.getElementById('staff-add-form-wrapper');
+      if (staffAddWrap) staffAddWrap.style.display = (isSuper || perms.editStaff) ? 'block' : 'none';
+
+      const menuAddWrap = document.getElementById('menu-add-form-wrapper');
+      if (menuAddWrap) menuAddWrap.style.display = (isSuper || perms.editMenu) ? 'flex' : 'none';
+
+      const themeEditWrap = document.getElementById('theme-edit-controls-wrapper');
+      if (themeEditWrap) {
+        themeEditWrap.style.pointerEvents = (isSuper || perms.editTheme) ? 'auto' : 'none';
+        themeEditWrap.style.opacity = (isSuper || perms.editTheme) ? '1' : '0.5';
+      }
+
+      // Load current checkboxes for Super Admin
+      if (isSuper) {
+        document.getElementById('perm-superadmin-pin').value = globalRoleConfig.superAdminPass || '9999';
+        document.getElementById('perm-manager-pin').value = globalRoleConfig.managerPass || '1234';
+        document.getElementById('perm-kitchen-pin').value = globalRoleConfig.kitchenPass || '5555';
+
+        document.getElementById('chk-view-dashboard').checked = !!perms.viewDashboard;
+        document.getElementById('chk-view-kitchenlog').checked = !!perms.viewKitchenLog;
+        document.getElementById('chk-view-audit').checked = !!perms.viewAudit;
+        document.getElementById('chk-view-staff').checked = !!perms.viewStaff;
+        document.getElementById('chk-edit-staff').checked = !!perms.editStaff;
+        document.getElementById('chk-view-menu').checked = !!perms.viewMenu;
+        document.getElementById('chk-edit-menu').checked = !!perms.editMenu;
+        document.getElementById('chk-view-theme').checked = !!perms.viewTheme;
+        document.getElementById('chk-edit-theme').checked = !!perms.editTheme;
+      }
+
+      // Ensure an allowed tab is active
+      const firstAllowed = ['sec-dashboard', 'sec-kitchenlog', 'sec-audit', 'sec-staff', 'sec-menu', 'sec-theme'].find(sec => {
+        if (isSuper) return true;
+        if (sec === 'sec-dashboard' && perms.viewDashboard) return true;
+        if (sec === 'sec-kitchenlog' && perms.viewKitchenLog) return true;
+        if (sec === 'sec-audit' && perms.viewAudit) return true;
+        if (sec === 'sec-staff' && perms.viewStaff) return true;
+        if (sec === 'sec-menu' && perms.viewMenu) return true;
+        if (sec === 'sec-theme' && perms.viewTheme) return true;
+        return false;
+      });
+      if (firstAllowed) switchAdminSection(firstAllowed);
+    }
+
+    function saveManagerPermissions() {
+      if (currentUser.role !== 'SUPERADMIN') return alert('Only Super Admin can change permissions!');
+
+      const saPin = document.getElementById('perm-superadmin-pin').value.trim();
+      const mgrPin = document.getElementById('perm-manager-pin').value.trim();
+      const kitPin = document.getElementById('perm-kitchen-pin').value.trim();
+
+      if (!saPin || !mgrPin || !kitPin) return alert('All PINs must be filled!');
+
+      db.ref('role_config').set({
+        superAdminPass: saPin,
+        managerPass: mgrPin,
+        kitchenPass: kitPin
+      });
+
+      const newPerms = {
+        viewDashboard: document.getElementById('chk-view-dashboard').checked,
+        viewKitchenLog: document.getElementById('chk-view-kitchenlog').checked,
+        viewAudit: document.getElementById('chk-view-audit').checked,
+        viewStaff: document.getElementById('chk-view-staff').checked,
+        editStaff: document.getElementById('chk-edit-staff').checked,
+        viewMenu: document.getElementById('chk-view-menu').checked,
+        editMenu: document.getElementById('chk-edit-menu').checked,
+        viewTheme: document.getElementById('chk-view-theme').checked,
+        editTheme: document.getElementById('chk-edit-theme').checked
+      };
+
+      db.ref('manager_permissions').set(newPerms);
+      alert('Permissions & Passwords saved successfully!');
+    }
+
+    // Order Portal Setup
+    function setupOrderPortalUI() {
+      const posStr = currentUser.position || currentUser.role.toLowerCase();
+      const prefix = currentUser.salutation || (currentUser.gender === 'F' ? 'Miss' : 'Mr.');
+      document.getElementById('portal-welcome-name').innerText = `Welcome, ${prefix} ${currentUser.name}, (${posStr})`;
+      
+      const options = { day: 'numeric', month: 'long', year: 'numeric' };
+      const dateStr = new Date().toLocaleDateString('en-GB', options);
+      document.getElementById('portal-live-date').innerText = `Today Date is ${dateStr}`;
+
+      activeOrderType = null;
+      selectedSlotNumber = null;
+      document.getElementById('btn-type-table').classList.remove('active');
+      document.getElementById('btn-type-takeway').classList.remove('active');
+      document.getElementById('btn-type-bolt').classList.remove('active');
+      updateHeadlineText();
+      renderActivePlacedOrders();
+    }
+
+    function openSlotPopup(type) {
+      activeOrderType = type;
+      document.getElementById('btn-type-table').classList.toggle('active', type === 'TABLE');
+      document.getElementById('btn-type-takeway').classList.toggle('active', type === 'TAKEAWAY');
+      document.getElementById('btn-type-bolt').classList.toggle('active', type === 'BOLT');
+
+      const modal = document.getElementById('slot-picker-modal');
+      const title = document.getElementById('slot-picker-title');
+      const container = document.getElementById('popup-slot-grid-container');
+      const dbOrders = globalActiveOrders;
+
+      container.innerHTML = '';
+
+      if (type === 'TABLE') {
+        title.innerText = 'Select Table Number (1 - 22)';
+        for (let i = 1; i <= 22; i++) {
+          const key = `T-${i}`;
+          const isBlocked = dbOrders[key] && dbOrders[key].length > 0;
+          const isSel = (selectedSlotNumber == i && activeOrderType === 'TABLE');
+          container.innerHTML += `<div class="popup-slot-btn ${isSel ? 'active' : ''} ${isBlocked ? 'occupied' : ''}" onclick="confirmSlotChoice('${i}')">${i}</div>`;
+        }
+      } else if (type === 'TAKEAWAY') {
+        title.innerText = 'Select Take Way Number (1 - 10)';
+        for (let i = 1; i <= 10; i++) {
+          const key = `TA-${i}`;
+          const isBlocked = dbOrders[key] && dbOrders[key].length > 0;
+          const isSel = (selectedSlotNumber == i && activeOrderType === 'TAKEAWAY');
+          container.innerHTML += `<div class="popup-slot-btn ${isSel ? 'active' : ''} ${isBlocked ? 'occupied' : ''}" onclick="confirmSlotChoice('${i}')">${i}</div>`;
+        }
+      } else if (type === 'BOLT') {
+        title.innerText = 'Select Bolt Number (1 - 10)';
+        for (let i = 1; i <= 10; i++) {
+          const key = `Bolt-${i}`;
+          const isBlocked = dbOrders[key] && dbOrders[key].length > 0;
+          const isSel = (selectedSlotNumber == i && activeOrderType === 'BOLT');
+          container.innerHTML += `<div class="popup-slot-btn ${isSel ? 'active' : ''} ${isBlocked ? 'occupied' : ''}" onclick="confirmSlotChoice('${i}')">${i}</div>`;
+        }
+      }
+
+      modal.style.display = 'flex';
+    }
+
+    function confirmSlotChoice(num) {
+      selectedSlotNumber = num;
+      closeSlotPickerModal();
+      updateHeadlineText();
+      renderActivePlacedOrders();
+    }
+
+    function closeSlotPickerModal() {
+      document.getElementById('slot-picker-modal').style.display = 'none';
+    }
+
+    function updateHeadlineText() {
+      const h = document.getElementById('headline-selected-slot');
+      if (!activeOrderType || !selectedSlotNumber) {
+        h.innerHTML = `<span class="headline-warning">⚠️ No Table Selected Yet</span>`;
+        return;
+      }
+      if (activeOrderType === 'TABLE') h.innerText = `For Table Number: ${selectedSlotNumber}`;
+      else if (activeOrderType === 'TAKEAWAY') h.innerText = `For Take Way Number: ${selectedSlotNumber}`;
+      else if (activeOrderType === 'BOLT') h.innerText = `For Bolt Number: ${selectedSlotNumber}`;
+    }
+
+    function getFullSlotKey() {
+      if (!activeOrderType || !selectedSlotNumber) return null;
+      if (activeOrderType === 'TABLE') return `T-${selectedSlotNumber}`;
+      if (activeOrderType === 'TAKEAWAY') return `TA-${selectedSlotNumber}`;
+      return `Bolt-${selectedSlotNumber}`;
+    }
+
+    function getItemQtyInDraft(name) {
+      const found = currentDraftBasket.find(i => i.name === name);
+      return found ? found.qty : 0;
+    }
+
+    function handleSearchType() {
+      const input = document.getElementById('portal-search-bar');
+      const val = input.value.trim().toLowerCase();
+      const drop = document.getElementById('portal-search-results');
+
+      if (!val) {
+        drop.style.display = 'none';
+        return;
+      }
+
+      const matches = globalMenu.filter(m => m.name.toLowerCase().includes(val));
+      if (matches.length === 0) {
+        drop.innerHTML = '<div style="padding:10px; color:var(--text-dim); font-size:0.85rem;">No food found. Click [?] to add custom item.</div>';
+        drop.style.display = 'block';
+        return;
+      }
+
+      drop.innerHTML = '';
+      matches.forEach(item => {
+        const catBadge = item.isKitchen 
+          ? '<span style="background:#854d0e; color:#fef08a; padding:2px 6px; border-radius:4px; font-size:0.7rem;">Kitchen</span>' 
+          : '<span style="background:#334155; color:#94a3b8; padding:2px 6px; border-radius:4px; font-size:0.7rem;">Direct</span>';
+
+        const safeId = item.name.replace(/[^a-zA-Z0-9]/g, '_');
+        const currentQty = getItemQtyInDraft(item.name);
+
+        drop.innerHTML += `
+          <div class="search-res-item">
+            <div class="search-res-top">
+              <div><strong>${item.name}</strong> ${catBadge}</div>
+              <div class="stepper-box">
+                <button class="btn-stepper" onclick="updateItemStepper('${item.name}', ${item.isKitchen}, -1)">-</button>
+                <span class="stepper-val" id="stepper-val-${safeId}">${currentQty}</span>
+                <button class="btn-stepper" onclick="updateItemStepper('${item.name}', ${item.isKitchen}, 1)">+</button>
+              </div>
+            </div>
+            <input type="text" id="note-for-${safeId}" class="note-inline-input" placeholder="✏️ Cooking Note: e.g. Extra spicy, less oil..." oninput="updateItemNoteFromSearch('${item.name}', this.value)">
+          </div>
+        `;
+      });
+      drop.style.display = 'block';
+    }
+
+    function updateItemStepper(name, isKitchen, delta) {
+      if (!activeOrderType || !selectedSlotNumber) {
+        return alert('Please select a Table, Take Away, or Bolt slot first!');
+      }
+
+      const safeId = name.replace(/[^a-zA-Z0-9]/g, '_');
+      const noteInput = document.getElementById(`note-for-${safeId}`);
+      const note = noteInput ? noteInput.value.trim() : '';
+
+      let itemIndex = currentDraftBasket.findIndex(i => i.name === name);
+
+      if (itemIndex > -1) {
+        currentDraftBasket[itemIndex].qty += delta;
+        if (currentDraftBasket[itemIndex].qty <= 0) {
+          currentDraftBasket.splice(itemIndex, 1);
+        }
+      } else if (delta > 0) {
+        currentDraftBasket.push({ name: name, qty: 1, note: note, isKitchen: isKitchen });
+      }
+
+      const newQty = getItemQtyInDraft(name);
+      const valEl = document.getElementById(`stepper-val-${safeId}`);
+      if (valEl) valEl.innerText = newQty;
+
+      renderDraftBasket();
+    }
+
+    function updateItemNoteFromSearch(name, noteVal) {
+      let item = currentDraftBasket.find(i => i.name === name);
+      if (item) {
+        item.note = noteVal.trim();
+        renderDraftBasket();
+      }
+    }
+
+    function renderDraftBasket() {
+      const wrap = document.getElementById('basket-items-container');
+      if (currentDraftBasket.length === 0) {
+        wrap.innerHTML = '<p style="color: var(--text-dim); font-size: 0.9rem;">No items added yet. Select a table and search food above.</p>';
+        return;
+      }
+
+      wrap.innerHTML = '';
+      currentDraftBasket.forEach((it, idx) => {
+        const noteBadge = it.note ? `<div style="font-size:0.75rem; color:#f59e0b; margin-top:2px;">(Note: ${it.note})</div>` : '';
+        wrap.innerHTML += `
+          <div class="basket-item-row">
+            <div><span class="basket-item-name">${idx + 1}. ${it.name}</span>${noteBadge}</div>
+            <div style="display:flex; align-items:center;">
+              <span class="basket-item-qty">X${it.qty}</span>
+              <button class="btn-delete-cross" onclick="removeDraftItem(${idx})" title="Remove">✕</button>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    function removeDraftItem(index) {
+      const item = currentDraftBasket[index];
+      if (item) {
+        const safeId = item.name.replace(/[^a-zA-Z0-9]/g, '_');
+        const valEl = document.getElementById(`stepper-val-${safeId}`);
+        if (valEl) valEl.innerText = '0';
+      }
+      currentDraftBasket.splice(index, 1);
+      renderDraftBasket();
+    }
+
+    function openQuestionModal() {
+      if (!activeOrderType || !selectedSlotNumber) {
+        return alert('Please select a Table, Take Away, or Bolt slot first!');
+      }
+      document.getElementById('qm-item-name').value = '';
+      document.getElementById('qm-item-qty').value = '1';
+      document.getElementById('question-modal').style.display = 'flex';
+    }
+
+    function closeQuestionModal() {
+      document.getElementById('question-modal').style.display = 'none';
+    }
+
+    function saveQuestionModalItem() {
+      const name = document.getElementById('qm-item-name').value.trim();
+      const isKitchen = document.getElementById('qm-item-kitchen').value === 'true';
+      const qty = parseInt(document.getElementById('qm-item-qty').value) || 1;
+
+      if (!name) return alert('Enter food or item name!');
+      currentDraftBasket.push({ name: `[Custom] ${name}`, qty: qty, note: '', isKitchen: isKitchen });
+
+      closeQuestionModal();
+      renderDraftBasket();
+    }
+
+    function transferToKitchen() {
+      const slotKey = getFullSlotKey();
+      if (!slotKey) return alert('⚠️ Please select a Table, Take Away, or Bolt slot before transferring order!');
+      if (currentDraftBasket.length === 0) return alert('Please add at least 1 item to the order before transferring!');
+
+      const dbOrders = { ...globalActiveOrders };
+      if (!dbOrders[slotKey]) dbOrders[slotKey] = [];
+
+      const now = new Date();
+      const pos = currentUser.position || currentUser.role;
+      const dateIso = now.toISOString().split('T')[0];
+
+      dbOrders[slotKey].push({
+        id: Date.now(),
+        startTime: Date.now(),
+        orderType: activeOrderType,
+        slotNumber: selectedSlotNumber,
+        slotKey: slotKey,
+        dateIso: dateIso,
+        date: now.toLocaleDateString('en-GB'),
+        time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        waiter: `${currentUser.name} (${pos})`,
+        staffId: currentUser.id || 'M1',
+        items: [...currentDraftBasket],
+        status: 'pending'
+      });
+
+      db.ref('active_orders').set(dbOrders);
+      currentDraftBasket = [];
+      document.getElementById('portal-search-bar').value = '';
+      document.getElementById('portal-search-results').style.display = 'none';
+      renderDraftBasket();
+      alert(`Order successfully transferred to Kitchen for ${slotKey}!`);
+    }
+
+    function renderActivePlacedOrders() {
+      const card = document.getElementById('active-placed-order-card');
+      const listWrap = document.getElementById('active-placed-items-list');
+      const slotKey = getFullSlotKey();
+
+      if (!slotKey) { card.style.display = 'none'; return; }
+      const tickets = globalActiveOrders[slotKey] || [];
+      document.getElementById('active-slot-placed-headline').innerText = `Active Orders on ${slotKey}`;
+
+      if (tickets.length === 0) { card.style.display = 'none'; return; }
+
+      card.style.display = 'block';
+      listWrap.innerHTML = '';
+
+      tickets.forEach(ticket => {
+        ticket.items.forEach(it => {
+          const noteStr = it.note ? ` <small style="color:#f59e0b;">(${it.note})</small>` : '';
+          const statusBadge = ticket.status === 'done' 
+            ? `<span style="background:#16a34a; color:#fff; font-size:0.7rem; padding:1px 5px; border-radius:3px; margin-left:4px;">Prepared</span>`
+            : `<span style="background:#d97706; color:#fff; font-size:0.7rem; padding:1px 5px; border-radius:3px; margin-left:4px;">Cooking</span>`;
+
+          listWrap.innerHTML += `
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px dashed var(--border);">
+              <div>
+                <strong>${it.name}</strong> x${it.qty} ${statusBadge} ${noteStr}
+                <div style="font-size:0.75rem; color:var(--text-dim);">Punched at ${ticket.time} by ${ticket.waiter}</div>
+              </div>
+              <button onclick="requestCancelPlacedItem('${slotKey}', ${ticket.id}, '${it.name}', ${it.qty})" 
+                style="background:#7f1d1d; color:#fca5a5; border:1px solid #dc2626; padding:4px 8px; border-radius:6px; cursor:pointer; font-weight:700; font-size:0.75rem;">
+                Cancel Item
+              </button>
+            </div>
+          `;
+        });
+      });
+    }
+
+    function requestCancelPlacedItem(slotKey, ticketId, itemName, qty) {
+      const reason = prompt(`Cancellation Audit Required:\nWhy do you want to cancel "${itemName}" from ${slotKey}?`);
+      if (reason === null) return;
+      if (!reason.trim()) return alert('Cancellation reason cannot be empty!');
+
+      const dbOrders = { ...globalActiveOrders };
+      if (!dbOrders[slotKey]) return;
+
+      const ticket = dbOrders[slotKey].find(t => t.id === ticketId);
+      if (!ticket) return;
+
+      const now = new Date();
+      const pos = currentUser.position || currentUser.role;
+      const logs = Array.isArray(globalAuditLogs) ? [...globalAuditLogs] : [];
+      logs.unshift({
+        date: now.toLocaleDateString('en-GB'),
+        time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+        slot: slotKey,
+        item: itemName,
+        qty: qty,
+        staff: `${currentUser.name} (${pos})`,
+        reason: reason.trim()
+      });
+      db.ref('audit_logs').set(logs);
+
+      ticket.items = ticket.items.filter(i => !(i.name === itemName));
+      if (ticket.items.length === 0) dbOrders[slotKey] = dbOrders[slotKey].filter(t => t.id !== ticketId);
+      if (dbOrders[slotKey].length === 0) delete dbOrders[slotKey];
+
+      db.ref('active_orders').set(dbOrders);
+      alert(`Item cancelled! Notification logged to Audit Trail.`);
+    }
+
+    function clearActiveSlotBill() {
+      const slotKey = getFullSlotKey();
+      if (!slotKey) return alert('Select a table first.');
+      const dbOrders = { ...globalActiveOrders };
+      if (!dbOrders[slotKey] || dbOrders[slotKey].length === 0) return alert('No orders to finalize.');
+
+      if (confirm(`Finalize payment and complete all orders for ${slotKey}?`)) {
+        delete dbOrders[slotKey];
+        db.ref('active_orders').set(dbOrders);
+        alert(`Bill cleared for ${slotKey}! Table is now completely empty.`);
+      }
+    }
+
+    // --- KITCHEN DISPLAY ---
+    function renderKitchenDisplay() {
+      const wrap = document.getElementById('kitchen-ticket-list');
+      if (!wrap) return;
+      wrap.innerHTML = '';
+      const dbOrders = globalActiveOrders;
+      let count = 0;
+
+      for (const slotKey in dbOrders) {
+        const allTickets = dbOrders[slotKey] || [];
+        const pendingTickets = allTickets.filter(t => t.status === 'pending');
+
+        let allKitchenItems = [];
+        let earliestStartTime = Infinity;
+        let waiterNames = new Set();
+        let earliestTime = '';
+
+        pendingTickets.forEach(ticket => {
+          const sTime = Number(ticket.startTime) || Number(ticket.id) || Date.now();
+          if (sTime < earliestStartTime) {
+            earliestStartTime = sTime;
+            earliestTime = ticket.time || '';
+          }
+          if (ticket.waiter) waiterNames.add(ticket.waiter);
+
+          const cookedItems = (ticket.items || []).filter(i => i.isKitchen !== false);
+          cookedItems.forEach(item => {
+            allKitchenItems.push({ name: item.name, qty: item.qty, note: item.note || '', batchTime: ticket.time || '' });
+          });
+        });
+
+        if (allKitchenItems.length > 0) {
+          count++;
+
+          let headlineTitle = '';
+          let cardClass = '';
+          if (slotKey.startsWith('T-')) headlineTitle = `🍽️ TABLE ORDER (${slotKey.replace('T-', '')})`;
+          else if (slotKey.startsWith('TA-')) { headlineTitle = `🛍️ TAKE WAY (${slotKey.replace('TA-', '')})`; cardClass = 'takeaway'; }
+          else if (slotKey.startsWith('Bolt-')) { headlineTitle = `⚡ BOLT ORDER (${slotKey.replace('Bolt-', '')})`; cardClass = 'bolt'; }
+          else headlineTitle = `${slotKey} ORDER`;
+
+          const itemsListHtml = allKitchenItems.map(i => {
+            const noteHtml = i.note ? `<div class="k-item-note">⚡ Note: ${i.note}</div>` : '';
+            return `
+              <li>
+                <div class="k-item-info"><span>${i.name}</span><span class="k-item-qty">X${i.qty}</span></div>
+                ${noteHtml}
+                <div class="k-batch-tag">Punched at: ${i.batchTime}</div>
+              </li>
+            `;
+          }).join('');
+
+          const safeSlotId = slotKey.replace(/[^a-zA-Z0-9]/g, '_');
+          const waiterListStr = Array.from(waiterNames).join(', ');
+
+          wrap.innerHTML += `
+            <div class="k-card ${cardClass}">
+              <div>
+                <div class="k-headline-row">
+                  <div class="k-order-badge">${headlineTitle}</div>
+                  <div class="k-timer-badge" id="timer-slot-${safeSlotId}">⏱️ 00m 00s</div>
+                </div>
+                <div class="k-meta-row">First ordered at <strong>${earliestTime}</strong> by <strong>${waiterListStr}</strong></div>
+                <ul class="k-items-list">${itemsListHtml}</ul>
+              </div>
+              <button class="btn-done" onclick="markAllKitchenPreparedForSlot('${slotKey}')">Mark Prepared</button>
+            </div>
+          `;
+        }
+      }
+
+      if (count === 0) wrap.innerHTML = '<p style="color:var(--text-dim); padding:16px; font-size:1.1rem;">No active orders cooking in kitchen.</p>';
+    }
+
+    setInterval(() => {
+      const dbOrders = globalActiveOrders;
+      for (const slotKey in dbOrders) {
+        const pendingTickets = (dbOrders[slotKey] || []).filter(t => t.status === 'pending');
+        if (pendingTickets.length > 0) {
+          let earliestStartTime = Infinity;
+          pendingTickets.forEach(t => {
+            const sTime = Number(t.startTime) || Number(t.id) || Date.now();
+            if (!isNaN(sTime) && sTime < earliestStartTime) earliestStartTime = sTime;
+          });
+
+          if (earliestStartTime !== Infinity && !isNaN(earliestStartTime)) {
+            const safeSlotId = slotKey.replace(/[^a-zA-Z0-9]/g, '_');
+            const timerEl = document.getElementById(`timer-slot-${safeSlotId}`);
+            if (timerEl) {
+              const diffSec = Math.max(0, Math.floor((Date.now() - earliestStartTime) / 1000));
+              const m = Math.floor(diffSec / 60);
+              const s = diffSec % 60;
+              timerEl.innerText = `⏱️ ${m < 10 ? '0' : ''}${m}m ${s < 10 ? '0' : ''}${s}s`;
+            }
+          }
+        }
+      }
+    }, 1000);
+
+    function markAllKitchenPreparedForSlot(slotKey) {
+      const dbOrders = { ...globalActiveOrders };
+      if (dbOrders[slotKey]) {
+        const now = Date.now();
+        const finishDateObj = new Date();
+        const dateIso = finishDateObj.toISOString().split('T')[0];
+        const dateStr = finishDateObj.toLocaleDateString('en-GB');
+        const timeStr = finishDateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+        let preparedKitchenItems = [];
+        let earliestStart = Infinity;
+        let waitersSet = new Set();
+
+        dbOrders[slotKey] = dbOrders[slotKey].map(t => {
+          if (t.status === 'pending') {
+            const start = Number(t.startTime) || Number(t.id) || now;
+            if (start < earliestStart) earliestStart = start;
+            if (t.waiter) waitersSet.add(t.waiter);
+
+            const cooked = (t.items || []).filter(i => i.isKitchen !== false);
+            cooked.forEach(it => preparedKitchenItems.push(`${it.name} (x${it.qty})`));
+
+            return { ...t, status: 'done', readyDuration: Math.floor((now - start) / 1000) };
+          }
+          return t;
+        });
+
+        if (preparedKitchenItems.length > 0) {
+          const totalDurationSec = Math.max(1, Math.floor((now - (earliestStart === Infinity ? now : earliestStart)) / 1000));
+          const mins = Math.floor(totalDurationSec / 60);
+          const secs = totalDurationSec % 60;
+          const durationFormatted = `${mins}m ${secs < 10 ? '0' : ''}${secs}s`;
+
+          const history = Array.isArray(globalKitchenPrepHistory) ? [...globalKitchenPrepHistory] : [];
+          history.unshift({
+            timestamp: now,
+            dateIso: dateIso,
+            date: dateStr,
+            time: timeStr,
+            slot: slotKey,
+            items: preparedKitchenItems.join(', '),
+            duration: durationFormatted,
+            staff: Array.from(waitersSet).join(', ')
+          });
+          db.ref('kitchen_prep_history').set(history);
+        }
+
+        db.ref('active_orders').set(dbOrders);
+      }
+    }
+
+    // --- ADMIN / MANAGER PANEL RENDERER ---
+    function filterManagerHistoryByDate() {
+      selectedHistoryFilterDate = document.getElementById('mgr-history-datepicker').value || null;
+      renderAdminPanel();
+    }
+
+    function clearHistoryDateFilter() {
+      selectedHistoryFilterDate = null;
+      const picker = document.getElementById('mgr-history-datepicker');
+      if (picker) picker.value = '';
+      renderAdminPanel();
+    }
+
+    function renderAdminPanel() {
+      const isSuper = currentUser && currentUser.role === 'SUPERADMIN';
+      const perms = globalManagerPerms;
+
+      // Update KPI Cards
+      const activeTableCount = Object.keys(globalActiveOrders).filter(k => globalActiveOrders[k] && globalActiveOrders[k].length > 0).length;
+      document.getElementById('kpi-active-tables').innerText = activeTableCount;
+      document.getElementById('kpi-completed-kitchen').innerText = globalKitchenPrepHistory.length;
+      document.getElementById('kpi-cancelled-count').innerText = globalAuditLogs.length;
+      document.getElementById('kpi-menu-count').innerText = globalMenu.length;
+
+      // 1. Staff Leaderboard
+      const lBody = document.getElementById('manager-leaderboard-tbody');
+      if (lBody) {
+        lBody.innerHTML = '';
+        const orderCounts = {};
+        globalKitchenPrepHistory.forEach(h => { if (h.staff) orderCounts[h.staff] = (orderCounts[h.staff] || 0) + 1; });
+        for (const slot in globalActiveOrders) {
+          globalActiveOrders[slot].forEach(t => { if (t.waiter) orderCounts[t.waiter] = (orderCounts[t.waiter] || 0) + 1; });
+        }
+
+        const sortedStaff = Object.keys(orderCounts).map(name => ({ name, count: orderCounts[name] })).sort((a, b) => b.count - a.count);
+        if (sortedStaff.length === 0) {
+          lBody.innerHTML = '<tr><td colspan="4" style="color:var(--text-dim);">No orders recorded yet today.</td></tr>';
+        } else {
+          sortedStaff.forEach((st, idx) => {
+            const medal = idx === 0 ? '🥇 Top Staff' : (idx === 1 ? '🥈 2nd' : (idx === 2 ? '🥉 3rd' : `#${idx + 1}`));
+            const rowStyle = idx === 0 ? 'background: rgba(245, 158, 11, 0.15); font-weight:bold;' : '';
+            lBody.innerHTML += `<tr style="${rowStyle}"><td>${medal}</td><td style="color:#38bdf8;">${st.name}</td><td>Active Member</td><td style="font-size:1.1rem; color:#10b981; font-weight:800;">${st.count} Orders</td></tr>`;
+          });
+        }
+      }
+
+      // 2. Kitchen Cooking History Table (Newest on Top)
+      const hBody = document.getElementById('manager-history-tbody');
+      if (hBody) {
+        hBody.innerHTML = '';
+        let list = [...globalKitchenPrepHistory].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+        if (selectedHistoryFilterDate) list = list.filter(item => item.dateIso === selectedHistoryFilterDate);
+
+        if (list.length === 0) {
+          hBody.innerHTML = '<tr><td colspan="6" style="color:var(--text-dim); padding:14px;">No finished kitchen cooking records found.</td></tr>';
+        } else {
+          list.forEach((h, idx) => {
+            const isLatest = idx === 0 && !selectedHistoryFilterDate;
+            const rowStyle = isLatest ? 'background: rgba(16, 185, 129, 0.12); border-left: 4px solid #10b981;' : '';
+            const latestBadge = isLatest ? '<span style="background:#10b981; color:white; font-size:0.7rem; padding:2px 6px; border-radius:4px; margin-left:6px; font-weight:800;">JUST COMPLETED</span>' : '';
+            hBody.innerHTML += `
+              <tr style="${rowStyle}">
+                <td style="font-weight:700; color:#38bdf8;">${h.time} ${latestBadge}</td>
+                <td>${h.date}</td>
+                <td><strong>${h.slot}</strong></td>
+                <td style="text-align:left; padding-left:14px;">${h.items}</td>
+                <td><span style="color:#fbbf24; font-weight:800; font-size:1.05rem;">⏱️ ${h.duration}</span></td>
+                <td><small style="color:var(--text-dim);">${h.staff}</small></td>
+              </tr>
+            `;
+          });
+        }
+      }
+
+      // 3. Staff Table (Respects Edit Permission)
+      const tbody = document.getElementById('manager-staff-tbody');
+      if (tbody) {
+        tbody.innerHTML = '';
+        const canEditStaff = isSuper || perms.editStaff;
+
+        globalCashiers.forEach(c => {
+          const title = c.gender === 'F' ? 'Miss' : 'Mr.';
+          const pos = c.position || 'Cashier';
+          const passText = canEditStaff ? `<code style="color:#10b981;">${c.pass}</code>` : `<span style="color:var(--text-dim);">••••</span>`;
+          const actionBtns = canEditStaff
+            ? `<button onclick="openEditStaffModal('CASHIER', '${c.id}')" style="background:#0284c7; color:white; border:none; padding:4px 8px; border-radius:4px; cursor:pointer;">Edit</button>
+               <button onclick="managerDeleteStaff('CASHIER', '${c.id}')" style="background:var(--danger); color:white; border:none; padding:4px 8px; border-radius:4px; cursor:pointer; margin-left:4px;">Del</button>`
+            : `<span style="font-size:0.75rem; color:var(--text-dim);">View Only</span>`;
+
+          tbody.innerHTML += `
+            <tr style="background: rgba(16, 185, 129, 0.08);">
+              <td><strong>${c.id}</strong></td>
+              <td>${title} ${c.name}</td>
+              <td><span style="color:#10b981; font-weight:700;">${pos}</span></td>
+              <td>Cashier</td>
+              <td>${passText}</td>
+              <td>${actionBtns}</td>
+            </tr>
+          `;
+        });
+
+        globalWaiters.forEach(w => {
+          const title = w.gender === 'F' ? 'Miss' : 'Mr.';
+          const pos = w.position || 'Waiter';
+          const passText = canEditStaff ? `<code style="color:var(--primary);">${w.pass}</code>` : `<span style="color:var(--text-dim);">••••</span>`;
+          const actionBtns = canEditStaff
+            ? `<button onclick="openEditStaffModal('WAITER', '${w.id}')" style="background:#0284c7; color:white; border:none; padding:4px 8px; border-radius:4px; cursor:pointer;">Edit</button>
+               <button onclick="managerDeleteStaff('WAITER', '${w.id}')" style="background:var(--danger); color:white; border:none; padding:4px 8px; border-radius:4px; cursor:pointer; margin-left:4px;">Del</button>`
+            : `<span style="font-size:0.75rem; color:var(--text-dim);">View Only</span>`;
+
+          tbody.innerHTML += `
+            <tr>
+              <td><strong>${w.id}</strong></td>
+              <td>${title} ${w.name}</td>
+              <td><span style="color:#38bdf8; font-weight:700;">${pos}</span></td>
+              <td>Waiter</td>
+              <td>${passText}</td>
+              <td>${actionBtns}</td>
+            </tr>
+          `;
+        });
+      }
+
+      // 4. Audit Logs
+      const aBody = document.getElementById('manager-audit-log-tbody');
+      if (aBody) {
+        aBody.innerHTML = '';
+        if (globalAuditLogs.length === 0) {
+          aBody.innerHTML = '<tr><td colspan="6" style="color:var(--text-dim);">No cancellations recorded.</td></tr>';
+        } else {
+          globalAuditLogs.forEach(l => {
+            aBody.innerHTML += `
+              <tr>
+                <td>${l.date} ${l.time}</td>
+                <td><strong>${l.slot}</strong></td>
+                <td style="color:#fca5a5;">${l.item}</td>
+                <td><strong>x${l.qty}</strong></td>
+                <td>${l.staff}</td>
+                <td><small style="color:#f59e0b;">"${l.reason}"</small></td>
+              </tr>
+            `;
+          });
+        }
+      }
+
+      // 5. Menu List (Respects Edit Permission)
+      const mWrap = document.getElementById('manager-menu-list');
+      if (mWrap) {
+        document.getElementById('mgr-total-items').innerText = globalMenu.length;
+        mWrap.innerHTML = '';
+        const canEditMenu = isSuper || perms.editMenu;
+
+        globalMenu.forEach((item, idx) => {
+          const delBtn = canEditMenu 
+            ? `<button onclick="managerDeleteMenuItem(${idx})" style="background:var(--danger); color:white; border:none; padding:4px 8px; border-radius:4px; cursor:pointer;">Delete</button>`
+            : `<span style="font-size:0.75rem; color:var(--text-dim);">Read Only</span>`;
+
+          mWrap.innerHTML += `
+            <li style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border);">
+              <span><strong>${idx + 1}.</strong> ${item.name} (${item.isKitchen ? '🍳 Kitchen' : '🥤 Direct'})</span>
+              ${delBtn}
+            </li>
+          `;
+        });
+      }
+    }
+
+    // CRUD Operations (Protected by Role Permissions)
+    function managerAddNewStaffMember() {
+      if (currentUser.role !== 'SUPERADMIN' && !globalManagerPerms.editStaff) return alert('Permission Denied!');
+      const role = document.getElementById('mgr-new-role').value;
+      const gender = document.getElementById('mgr-new-gender').value;
+      const id = document.getElementById('mgr-new-id').value.trim();
+      const name = document.getElementById('mgr-new-name').value.trim();
+      const posInput = document.getElementById('mgr-new-position').value.trim();
+      const pass = document.getElementById('mgr-new-pass').value.trim();
+      const position = posInput || (role === 'CASHIER' ? 'Cashier' : 'Waiter');
+
+      if (!id || !name || !pass) return alert('Enter ID, Name, and Password!');
+
+      if (role === 'CASHIER') {
+        const list = [...globalCashiers];
+        if (list.some(x => x.id === id)) return alert('Staff ID already exists!');
+        list.push({ id, name, gender, position, pass });
+        db.ref('cashiers').set(list);
+      } else {
+        const list = [...globalWaiters];
+        if (list.some(x => x.id === id)) return alert('Staff ID already exists!');
+        list.push({ id, name, gender, position, pass });
+        db.ref('waiters').set(list);
+      }
+
+      document.getElementById('mgr-new-id').value = '';
+      document.getElementById('mgr-new-name').value = '';
+      document.getElementById('mgr-new-position').value = '';
+      document.getElementById('mgr-new-pass').value = '';
+      alert(`Staff member ${name} (${position}) added!`);
+    }
+
+    function openEditStaffModal(role, id) {
+      if (currentUser.role !== 'SUPERADMIN' && !globalManagerPerms.editStaff) return alert('Permission Denied!');
+      const list = (role === 'CASHIER') ? globalCashiers : globalWaiters;
+      const target = list.find(x => x.id === id);
+      if (!target) return;
+
+      document.getElementById('edit-staff-original-id').value = id;
+      document.getElementById('edit-staff-name').value = target.name || '';
+      document.getElementById('edit-staff-gender').value = target.gender || 'M';
+      document.getElementById('edit-staff-position').value = target.position || (role === 'CASHIER' ? 'Cashier' : 'Waiter');
+      document.getElementById('edit-staff-role').value = role;
+      document.getElementById('edit-staff-pass').value = target.pass || '';
+
+      document.getElementById('edit-staff-modal').style.display = 'flex';
+    }
+
+    function closeEditStaffModal() {
+      document.getElementById('edit-staff-modal').style.display = 'none';
+    }
+
+    function saveEditedStaffMember() {
+      const id = document.getElementById('edit-staff-original-id').value;
+      const name = document.getElementById('edit-staff-name').value.trim();
+      const gender = document.getElementById('edit-staff-gender').value;
+      const position = document.getElementById('edit-staff-position').value.trim() || 'Staff';
+      const role = document.getElementById('edit-staff-role').value;
+      const pass = document.getElementById('edit-staff-pass').value.trim();
+
+      if (!name || !pass) return alert('Name and Password cannot be empty!');
+      let cashiers = globalCashiers.filter(x => x.id !== id);
+      let waiters = globalWaiters.filter(x => x.id !== id);
+
+      if (role === 'CASHIER') cashiers.push({ id, name, gender, position, pass });
+      else waiters.push({ id, name, gender, position, pass });
+
+      db.ref('cashiers').set(cashiers);
+      db.ref('waiters').set(waiters);
+      closeEditStaffModal();
+      alert(`Staff details for ${name} updated!`);
+    }
+
+    function managerDeleteStaff(role, id) {
+      if (currentUser.role !== 'SUPERADMIN' && !globalManagerPerms.editStaff) return alert('Permission Denied!');
+      if (confirm(`Remove staff account ${id}?`)) {
+        if (role === 'CASHIER') db.ref('cashiers').set(globalCashiers.filter(x => x.id !== id));
+        else db.ref('waiters').set(globalWaiters.filter(x => x.id !== id));
+      }
+    }
+
+    function saveCustomBrandingTheme() {
+      if (currentUser.role !== 'SUPERADMIN' && !globalManagerPerms.editTheme) return alert('Permission Denied!');
+      const name = document.getElementById('mgr-set-appname').value.trim();
+      if (!name) return alert('Restaurant name cannot be empty!');
+
+      db.ref('settings').set({
+        appName: name,
+        fontFamily: document.getElementById('mgr-set-font').value,
+        bgColor: document.getElementById('mgr-color-bg').value,
+        surfaceColor: document.getElementById('mgr-color-surface').value,
+        borderColor: document.getElementById('mgr-color-border').value,
+        textColor: document.getElementById('mgr-color-text').value,
+        accentColor: document.getElementById('mgr-color-primary').value
+      });
+      alert('Colors & Theme updated!');
+    }
+
+    function resetDefaultThemeColors() {
+      if (currentUser.role !== 'SUPERADMIN' && !globalManagerPerms.editTheme) return alert('Permission Denied!');
+      if (confirm('Reset colors back to original dark theme?')) {
+        db.ref('settings').set({ ...globalSettings, bgColor: "#0f172a", surfaceColor: "#1e293b", borderColor: "#475569", textColor: "#f8fafc", accentColor: "#2563eb" });
+      }
+    }
+
+    function managerAddNewMenuItem() {
+      if (currentUser.role !== 'SUPERADMIN' && !globalManagerPerms.editMenu) return alert('Permission Denied!');
+      const input = document.getElementById('mgr-new-item');
+      const val = input.value.trim();
+      const isKitchen = document.getElementById('mgr-new-item-type').value === 'true';
+      if (!val) return alert('Enter food name!');
+      const m = [...globalMenu, { name: val, isKitchen: isKitchen }].sort((a,b) => a.name.localeCompare(b.name));
+      db.ref('menu').set(m);
+      input.value = '';
+    }
+
+    function managerDeleteMenuItem(idx) {
+      if (currentUser.role !== 'SUPERADMIN' && !globalManagerPerms.editMenu) return alert('Permission Denied!');
+      if (confirm(`Delete "${globalMenu[idx].name}"?`)) {
+        const m = [...globalMenu];
+        m.splice(idx, 1);
+        db.ref('menu').set(m);
+      }
+    }
+
+    initAppSession();
+  </script>
+</body>
+</html>
